@@ -1,0 +1,28 @@
+/* Contorno acompanha os dois chanfros inclusive sobre a capa do motorista. */
+.nvu-lg .lg-go.nvu-glass-start, button.nvu-glass-start.nvu-glass-start {
+  --edge:polygon(11px 0,100% 0,100% calc(100% - 11px),calc(100% - 11px) 100%,0 100%,0 11px);
+  position:relative; isolation:isolate; clip-path:var(--edge); border:0; border-radius:0;
+  background:linear-gradient(165deg,rgba(30,65,72,.80),rgba(10,22,28,.87));
+  backdrop-filter:blur(9px); color:#f5ffff; text-shadow:0 1px 3px #001219;
+  box-shadow:inset 0 1px 10px #93fff415; font-weight:700;
+}
+button.nvu-glass-start::before {
+  content:""; position:absolute; inset:0; pointer-events:none; clip-path:var(--edge);
+  background:linear-gradient(90deg,#c8e5eb70,#acfffad1 50%,#c8e5eb70) top/100% 1px no-repeat,
+    linear-gradient(135deg,transparent 7.5px,#d3f9ff90 8px,transparent 9px) top left/12px 12px no-repeat,
+    linear-gradient(-45deg,transparent 7.5px,#d3f9ff90 8px,transparent 9px) bottom right/12px 12px no-repeat;
+  box-shadow:inset 0 0 0 1px #c8e5eb66;
+}
+button.nvu-glass-start:focus-visible { outline:2px solid #6efbef; outline-offset:-4px; }
+
+.nvu-receipt { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr)); background:linear-gradient(125deg,#142932,#091216); color:#f3fafa; border:1px solid #89f7ec35; border-radius:16px; overflow:hidden; margin:0 auto 14px; width:100%; max-width:740px; }
+.nvu-receipt > div:last-child { padding:16px; align-self:center; overflow-wrap:anywhere; }
+.nvu-receipt h3 { font-size:21px; font-weight:800; line-height:1.2; margin:6px 0; }
+.nvu-receipt small { color:#7cf1de; font-weight:600; }
+.nvu-receipt p { font-size:14px; color:#cee2e5; }
+.nvu-receipt button { width:100%; min-height:46px; margin-top:14px; }
+.nvu-receipt button:disabled { opacity:.55; }
+.nvu-receipt-cover { display:grid; place-items:center; position:relative; height:clamp(110px,24dvh,230px); background:#0a161b; overflow:hidden; border-radius:10px; }
+.nvu-receipt-cover > img { width:100%; height:100%; min-height:0; object-fit:contain; }
+.nvu-receipt-cover > span:last-child { position:absolute; inset:auto 0 0; padding:24px 12px 8px; background:linear-gradient(transparent,#061316ee); color:white; font-weight:700; font-size:14px; }
+.nvu-received-main .nvu-assigned-photo { grid-column:1/-1; width:100%; max-height:180px; object-fit:contain; border-radius:10px; }

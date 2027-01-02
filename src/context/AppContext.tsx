@@ -224,6 +224,8 @@ export interface User {
 }
 
 export interface Vehicle {
+  /** Imagem de apresentação da frota, independente da capa pessoal. */
+  fleetPhoto?: string;
   id: string;
   userId?: string;
   companyId: string;
@@ -306,6 +308,8 @@ export interface Simulator {
 }
 
 export interface CompanyProfile {
+  nvuTripGoals?: { weekly: number; monthly: number };
+  [key: `nvuTripGoals_${string}`]: { weekly: number; monthly: number } | null | undefined;
   [key: string]: any;
   id: string;
   userId?: string;

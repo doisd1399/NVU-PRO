@@ -18,6 +18,8 @@ import { kinds, labels, type Transport } from "../../../../functions/src/intelli
 import type { Vehicle } from "../../../context/AppContext";
 import { Pencil, TriangleAlert } from "lucide-react";
 
+import { FleetPhotoField } from "./FleetPhotoField";
+
 function VehiclesTab() {
   const {
     vehicles,
@@ -36,6 +38,8 @@ function VehiclesTab() {
   const { activeCompanyId, allCompanyMembers, allCompanyMembersReady, companies } = useCompanyStore();
   const busOnly = isTrailerlessSimulator(companies?.find((company) => company.id === activeCompanyId), (simulators || []) as unknown[]);
   const [isAdding, setIsAdding] = useState(false);
+  const [photo, setPhoto] = useState<string | undefined>();
+  const [decoding, setDecoding] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [paintCode, setPaintCode] = useState("");
@@ -98,6 +102,7 @@ function VehiclesTab() {
 
   const resetForm = () => {
     setIsAdding(false);
+    setPhoto(undefined);
     setEditingId(null);
     setName("");
     setPaintCode("");
@@ -106,13 +111,15 @@ function VehiclesTab() {
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!name.trim() || !type || isSubmitting) return;
+    if (!name.trim() || !type || decoding || isSubmitting) return;
     setIsSubmitting(true);
     try {
+      const data = { name: name.trim(), paintCode, vehicleCategory: categoryOf(type),
+        ...(photo === undefined ? {} : { fleetPhoto: photo }) };
       if (editingId) {
-        await updateVehicle(editingId, { name: name.trim(), paintCode, vehicleCategory: categoryOf(type) });
+        await updateVehicle(editingId, data);
       } else {
-        await addVehicle({ name: name.trim(), paintCode, vehicleCategory: categoryOf(type) });
+        await addVehicle(data);
       }
       resetForm();
     } catch {
@@ -123,6 +130,7 @@ function VehiclesTab() {
   };
 
   const handleEdit = (vehicle: Vehicle) => {
+    setPhoto(undefined);
     setEditingId(vehicle.id);
     setName(vehicle.name);
     setPaintCode(vehicle.paintCode || "");
@@ -153,7 +161,7 @@ function VehiclesTab() {
           kicker={editingId ? "Editar veículo" : "Novo veículo"}
           ariaLabel={editingId ? "Editar veículo" : "Registrar veículo"}
           closeLabel="Fechar formulário de veículo"
-          onClose={() => { if (!isSubmitting) resetForm(); }}
+          onClose={() => { if (!isSubmitting && !decoding) resetForm(); }}
           preview={{
             icon: <span className="nk nvu-fleet-preview">{type ? <Vehicle3D type={type} scale={.5} /> : <TriangleAlert size={19} strokeWidth={1.8} />}</span>,
             title: name.trim() || (editingId ? "Editar veículo" : "Novo veículo"),
@@ -172,9 +180,12 @@ function VehiclesTab() {
             <label className="nvu-sheet-field">Código da Pintura <span className="font-normal text-gray-400">(Opcional)</span>
               <input type="text" value={paintCode} onChange={(event) => setPaintCode(event.target.value)} placeholder="Ex: #FF0000 ou Vermelho Metálico" className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm font-normal text-gray-900 transition-colors focus:bg-white focus:outline-none focus:ring-2 focus:ring-green-500 dark:border-nvu-line dark:bg-nvu-surface dark:text-nvu-text dark:focus:bg-nvu-strip" />
             </label>
+            <FleetPhotoField key={editingId || "new"} disabled={isSubmitting || decoding}
+              value={photo ?? vehicles.find(v => v.id === editingId)?.fleetPhoto ?? ""}
+              onChange={setPhoto} onBusy={setDecoding} />
             <div className="nvu-sheet-actions">
-              <Button type="button" variant="ghost" disabled={isSubmitting} onClick={resetForm} className="text-gray-600 dark:text-nvu-text-soft">Cancelar</Button>
-              <Button type="submit" disabled={isSubmitting || !name.trim() || !type} className="border-none bg-green-600 text-white shadow-sm hover:bg-green-700">{editingId ? "Salvar Alterações" : "Salvar Veículo"}</Button>
+              <Button type="button" variant="ghost" disabled={isSubmitting || decoding} onClick={resetForm} className="text-gray-600 dark:text-nvu-text-soft">Cancelar</Button>
+              <Button type="submit" disabled={isSubmitting || decoding || !name.trim() || !type} className="border-none bg-green-600 text-white shadow-sm hover:bg-green-700">{editingId ? "Salvar Alterações" : "Salvar Veículo"}</Button>
             </div>
           </form>
         </BottomSheet>

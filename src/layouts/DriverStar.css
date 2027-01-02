@@ -1,0 +1,6 @@
+.nvu-driver-star { display:grid; place-items:center; width:40px; height:40px; flex:none; border-radius:50%; }
+.nvu-driver-star img { width:32px; height:32px; object-fit:contain; filter:drop-shadow(0 0 5px #07ced966); }
+@media (prefers-reduced-motion:no-preference) {
+  .nvu-driver-star img { animation:nvu-star-light 3.6s ease-in-out infinite; }
+  @keyframes nvu-star-light { 0%,100% { opacity:.84; transform:scale(.92) } 50% { opacity:1; transform:scale(1.03) } }
+}

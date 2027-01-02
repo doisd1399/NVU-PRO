@@ -1,3 +1,4 @@
+import "../StartWork.css";
 import React, { useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, ChevronRight, RefreshCw, Route, WifiOff } from "lucide-react";
@@ -35,13 +36,14 @@ export function AutomaticDriverQueue({ blocked = false, variant = "section", too
   initialShowAll?: boolean;
 }) {
   const api = useAutomaticOperations(),
-    { startAutomaticOperation, jobs } = useOperationalStore(),
+    { startAutomaticOperation, jobs, vehicles } = useOperationalStore(),
     { currentUser, activeCompanyId } = useSessionStore();
   const view = reconcileQueueViewWithJobs(api.view, jobs, currentUser?.id, activeCompanyId);
   return (
     <DriverQueuePanel
       key={api.scopeKey}
       api={view === api.view ? api : { ...api, view }}
+      fleet={vehicles}
       onStart={startAutomaticOperation}
       blocked={blocked}
       variant={variant}
@@ -52,12 +54,14 @@ export function AutomaticDriverQueue({ blocked = false, variant = "section", too
 }
 export function DriverQueuePanel({
   api,
+  fleet = [],
   onStart,
   blocked = false,
   variant = "section",
   toolsSlot = null,
   initialShowAll = false,
 }: {
+  fleet?: { id: string; fleetPhoto?: string }[];
   api: Pick<
     import("../../contexts/AutomaticOperationsProvider").AutomaticOperationsStore,
     | "view"
@@ -88,6 +92,7 @@ export function DriverQueuePanel({
     scopeKey,
   } = api;
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null),
+    [opened, setOpened] = useState(false),
     [selected, setSelected] = useState(""),
     [busy, setBusy] = useState(false);
   const submitting = useRef(false);
@@ -124,9 +129,10 @@ export function DriverQueuePanel({
   const startDisabled = (!fresh && !offlineAvailable) || busy || blocked || Boolean(localCommandPending);
   const chooseNextVehicle = () => {
     if (!next || !view.next || view.reason !== "ready" || startDisabled || submitting.current) return;
+    setOpened(false);
     setConfirmation({ next: view.next, item: next, vehicles: view.vehicles, scopeKey });
     setSelected(view.vehicles.some(vehicle => vehicle.id === view.lastVehicleId)
-      ? view.lastVehicleId! : view.vehicles.length === 1 ? view.vehicles[0].id : "");
+      ? view.lastVehicleId! : (choice || view.vehicles.length === 1) && view.vehicles.length ? view.vehicles[0].id : "");
   };
   const feedbackVisible = Boolean(offline || !fresh || error || (!tab && reason) || blocked);
   const refreshControl = <button type="button" aria-label="Atualizar fila" title="Atualizar fila"
@@ -140,7 +146,21 @@ export function DriverQueuePanel({
   </div>;
   const nextKind = kindOfContract(next), kindLabel = nextKind ? labels[nextKind] : "", nextName = next?.name || "Operação", plain = kindLabel && nextName.startsWith(`${kindLabel} · `) ? nextName.slice(kindLabel.length + 3) : nextName;
   const upNext = view.currentJob && !next ? presentation.items.find(item => item.state === "pending") : undefined;
-  return (
+  const vehicleId = confirmation ? selected : view.vehicles.find(v => v.id === view.lastVehicleId)?.id || view.vehicles[0]?.id;
+  const photo = fleet.find(v => v.id === vehicleId)?.fleetPhoto;
+  const model = view.vehicles.find(v => v.id === vehicleId)?.name;
+  const cover = <div className="nvu-receipt-cover">
+    {photo ? <img src={photo} alt={model || "Veículo da frota"} /> : nextKind ? <Vehicle3D type={nextKind} /> : null}
+    <span>{model}</span>
+  </div>;
+  return (<>
+    {choice && !tab && next && view.reason === "ready" && <article className="nvu-receipt">
+      {cover}
+      <div><small>{next.folderName} · Operação {next.position + 1}</small>
+        <h3>{plain}</h3><p>{next.totalDeliveries} {next.totalDeliveries === 1 ? "viagem" : "viagens"} · {next.deadlineDays} {next.deadlineDays === 1 ? "dia" : "dias"}</p>
+        <button className="nvu-glass-start" type="button" disabled={startDisabled} onClick={chooseNextVehicle}>Receber trabalho</button>
+      </div>
+    </article>}
     <section className={tab ? "nvu-driver-queue nvu-driver-queue--tab nvu-workspace-theme" : "nvu-driver-queue nvu-workspace-theme"} data-testid="automatic-driver-queue" aria-label="Fila operacional automática">
       {tab ? <header className="nvu-queue-summary">
         {initialShowAll && <p className="nvu-queue-count"><b>{done}</b>de {count} operações realizadas{count > done && <em>{count - done === 1 ? "Falta 1" : `Faltam ${count - done}`}</em>}</p>}
@@ -167,21 +187,21 @@ export function DriverQueuePanel({
         {blocked && <p>O início está indisponível durante a suspensão operacional.</p>}
         {!tab && refreshControl}
       </div>}
-      {next && view.reason === "ready" && <div className="nvu-queue-next-action" role="group" aria-label="Próxima operação disponível">
+      {!choice && next && view.reason === "ready" && <div className="nvu-queue-next-action" role="group" aria-label="Próxima operação disponível">
         <span className="nvu-queue-next-art" aria-hidden="true">{nextKind ? <Vehicle3D type={nextKind} /> : <Route size={34} strokeWidth={1.4} />}</span>
         <div className="nvu-queue-next-information">
-          <small>{choice ? next.folderName+" · Operação "+(next.position+1) : "Próxima disponível"}{plain !== nextName ? ` · ${kindLabel}` : ""}</small>
+          <small>Próxima disponível{plain !== nextName ? ` · ${kindLabel}` : ""}</small>
           <strong>{plain}</strong>
           <p className="nvu-queue-next-metadata"><span>{next.totalDeliveries ? `${next.totalDeliveries} ${next.totalDeliveries === 1 ? "viagem" : "viagens"}` : "Viagens a definir"}</span>
             <span>{next.deadlineDays ? `${next.deadlineDays} ${next.deadlineDays === 1 ? "dia" : "dias"}` : "Prazo a definir"}</span>
             <span>{next.mode === "detailed" ? "Roteiro definido" : "Rota livre"}</span>
             {next.missionReward?.on && <b>{(next.missionReward.cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} por viagem</b>}</p>
-          {!choice && next.trailerName && <span className="nvu-queue-next-trailer">{next.trailerName}</span>}
+          {next.trailerName && <span className="nvu-queue-next-trailer">{next.trailerName}</span>}
         </div>
         <div className="nvu-queue-next-controls">
-          <span>{choice?.locked ? "Permanência · "+choice.count+" de "+choice.minimum+" operações" : choice&&view.vehicles.length===1?view.vehicles[0].name:"Escolha o veículo para começar."}</span>
-          <Button type="button" size="sm" className="nvu-driver-start-work" disabled={startDisabled} onClick={chooseNextVehicle}>
-            {choice?"Assumir operação":"Iniciar trabalho"}
+          <span>Escolha o veículo para começar.</span>
+          <Button type="button" size="sm" className="nvu-driver-start-work nvu-glass-start" disabled={startDisabled} onClick={chooseNextVehicle}>
+            Iniciar trabalho
           </Button>
         </div>
       </div>}
@@ -217,11 +237,12 @@ export function DriverQueuePanel({
         </div>, toolsSlot)}
       {confirmation && (
         <OperationalQueueDialog
-          title="Escolher veículo"
+          title={choice ? opened ? "Sua operação" : "Trabalho recebido" : "Escolher veículo"}
           busy={busy}
           onClose={() => setConfirmation(null)}
         >
           <div className="space-y-4">
+            {(choice || photo) && cover}
             <div>
               <p className="mb-1 text-xs text-slate-500 dark:text-nvu-muted">
                 Próxima operação
@@ -238,7 +259,7 @@ export function DriverQueuePanel({
                 {confirmation.item.deadlineDays} dia(s)
               </p>
             </div>
-            <p className="text-xs leading-relaxed text-slate-600 dark:text-nvu-text-soft">
+            {!opened && <><p className="text-xs leading-relaxed text-slate-600 dark:text-nvu-text-soft">
               {choice?.locked?"Troca liberada após "+choice.minimum+" operações deste tipo.":choice && confirmation.vehicles.length===1?"Modelo selecionado automaticamente.":choice?.minimum?"Ao trocar, conclua "+choice.minimum+" operações deste tipo para trocar novamente.":"Escolha o modelo para esta operação."}
             </p>
             <CompactVehicleChoices
@@ -246,7 +267,7 @@ export function DriverQueuePanel({
               selected={selected}
               onSelect={setSelected}
               disabled={busy || stale}
-            />
+            /></>}
             {stale && (
               <p
                 role="alert"
@@ -261,17 +282,18 @@ export function DriverQueuePanel({
                 variant="outline"
                 className="flex-1"
                 disabled={busy}
-                onClick={() => setConfirmation(null)}
+                onClick={() => opened ? setOpened(false) : setConfirmation(null)}
               >
                 Voltar
               </Button>
               <Button
-                className="flex-1"
+                className="flex-1 nvu-glass-start"
                 disabled={
                   startDisabled || stale || !selected
                 }
                 onClick={async () => {
                   if (submitting.current || startDisabled || stale || !selected) return;
+                  if (choice && !opened) { setOpened(true); return; }
                   submitting.current = true;
                   const nextToStart = confirmation.next;
                   setBusy(true);
@@ -289,12 +311,12 @@ export function DriverQueuePanel({
                   }
                 }}
               >
-                {busy ? "Confirmando…" : choice?"Confirmar operação":"Confirmar e iniciar"}
+                {busy ? "Confirmando…" : choice ? (opened ? "Iniciar trabalho" : "Abrir operação") : "Confirmar e iniciar"}
               </Button>
             </div>
           </div>
         </OperationalQueueDialog>
       )}
-    </section>
+    </section></>
   );
 }

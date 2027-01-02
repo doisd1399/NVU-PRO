@@ -9,10 +9,8 @@ import { completedOnTimeOf, workTiming } from "../../../lib/assistant/appFacts";
 import { driverQueuePresentation, reconcileQueueViewWithJobs } from "../../../lib/driverQueuePresentation";
 import { DAY, board, dayLabel, driverOf, kindOfContract, span, statusLine, workNameOf } from "../../../lib/intelligenceBoard";
 import { CURRENT_WORK_PATH } from "../../../lib/driverWork";
-import { getCanonicalTripDriverId } from "../../../lib/tripIdentity";
-import { getTripMetricAssessment } from "../../../lib/tripMetricPolicy";
 import type { Transport } from "../../../../functions/src/intelligenceModel";
-import { AutomaticDriverQueue } from "../../operations/AutomaticDriverQueue";
+import { FirstSteps, GoalProgress, lastDays } from "./TripGoals";
 import { useOverviewModel } from "../../AssistantOverview";
 import { plural } from "../missionDraft";
 import { ActivityView, useActivity } from "./Activity";
@@ -34,13 +32,7 @@ import { listenNote, spokenText, useCompanyJobs, useNow, useStar } from "./share
 type Area = "home" | "route" | "activity" | "results";
 const TABS: HubTab<Area>[] = [{ id: "home", label: "Intelligence" }, { id: "route", label: "Minha rota" }, { id: "activity", label: "Atividade" }, { id: "results", label: "Resultados" }];
 const LAST = 8, WEEK = 7;
-const weekday = new Intl.DateTimeFormat("pt-BR", { weekday: "short" });
-/** Viagens aprovadas de um motorista em cada um dos últimos sete dias, hoje por último. O histórico traz as viagens da empresa inteira. */
-export function lastDays(trips: readonly unknown[], today: number, driverId: string) {
-  const days = Array.from({ length: WEEK }, (_, i) => { const at = new Date(today); at.setDate(at.getDate() - (WEEK - 1 - i)); return { key: at.toDateString(), label: i === WEEK - 1 ? "Hoje" : weekday.format(at).replace(".", "").replace(/^./, (c) => c.toUpperCase()), n: 0 }; }), by = new Map(days.map((d) => [d.key, d]));
-  for (const trip of trips) { if (getCanonicalTripDriverId(trip) !== driverId) continue; const { eligible, date } = getTripMetricAssessment(trip); const day = eligible && date ? by.get(new Date(date).toDateString()) : undefined; if (day) day.n++; }
-  return days;
-}
+export { lastDays } from "./TripGoals";
 
 /** NVU Intelligence do motorista: o trabalho atual, a rota, a atividade e os resultados só dele. O da empresa é o ManagerHub. */
 export function DriverHub({ companyName, simulator, onVoice }: { companyName: string; simulator: string; onVoice: () => void }) {
@@ -57,14 +49,14 @@ export function DriverHub({ companyName, simulator, onVoice }: { companyName: st
   const ids = useMemo(() => jobIdsOf(last), [last]);
   const { historicoTrips, loading } = useTripHistory(companyId, { userId: uid, jobIds: ids, enabled: area === "results" });
   // "Sua semana": só as viagens dos últimos sete dias; a janela muda uma vez por dia.
-  const today = new Date(now).setHours(0, 0, 0, 0), window7 = useMemo(() => ({ startMs: new Date(today).setDate(new Date(today).getDate() - (WEEK - 1)), endMs: today + 2 * DAY }), [today]);
+  const today = new Date(now).setHours(0, 0, 0, 0), window7 = useMemo(() => ({ startMs: Math.min(new Date(today).setDate(1), new Date(today).setDate(new Date(today).getDate() - (WEEK - 1))), endMs: today + 2 * DAY }), [today]);
   const { historicoTrips: weekTrips } = useTripHistory(companyId, { userId: uid, metricWindow: window7, enabled: area === "home" }), week = useMemo(() => lastDays(weekTrips || [], today, uid), [weekTrips, today, uid]), weekTotal = week.reduce((n, d) => n + d.n, 0), peak = Math.max(1, ...week.map((d) => d.n));
 
   const left = Math.max(0, me.total - me.done), current = view?.items.find((i) => i.state === "current"), ahead = (queue?.items || []).filter((i) => i.state !== "current"), next = queue?.next || ahead[0] || null, ready = view?.reason === "ready" && !!queue?.next;
   const contractOf = (id: unknown) => contracts.find((c) => c.id === id) as { name: string; intelligenceKind?: Transport; trailerId?: string } | undefined;
   const kindOf = (item: { id: string; intelligenceKind?: Transport }) => item.intelligenceKind || kindOfContract(contractOf(item.id));
   const jobKind = (me.job?.intelligenceKind || kindOfContract(contractOf(me.job?.contractId)) || current?.intelligenceKind) as Transport | undefined;
-  const go = { label: "Continuar operação", onClick: () => navigate(CURRENT_WORK_PATH) }, route = { label: ready ? "Iniciar próxima" : "Ver minha rota", onClick: () => setArea("route") };
+  const go = { label: "Continuar operação", onClick: () => navigate(CURRENT_WORK_PATH) }, route = { label: ready ? "Ir ao painel" : "Ver minha rota", onClick: () => ready ? navigate(CURRENT_WORK_PATH) : setArea("route") };
   const trips = <b>{plural(left, "viagem", "viagens")}</b>;
   const opening = api.loading && !api.view && !me.job;
   const hero: HomeHero = opening ? { title: "Preparando o ambiente", lines: ["Só um instante: conferindo a sua rota."], actions: [] } : !me.job ? (ready ? { title: "Próxima operação liberada", lines: [<><b>{shortWork(queue!.next!.name)}</b> está pronta para iniciar.</>], actions: [route] }
@@ -88,9 +80,12 @@ export function DriverHub({ companyName, simulator, onVoice }: { companyName: st
     <span className="iw-track-open">Ver detalhes e histórico<ChevronRight size={18} aria-hidden="true" /></span></button></>;
   /** As missões e filas dele: quantas operações já foram concluídas em cada uma. */
   const missions = (onOpen?: () => void) => <MissionList title="Suas missões e filas" queues={view?.queues || []} onOpen={onOpen} />;
-  const home = <div className="iw-home"><div className="iw-lead"><Hero hero={hero} speaking={speaking} note={listenNote(voice)} /></div><div className="iw-side">{work}
+  const home = <div className="iw-home"><div className="iw-lead"><Hero hero={hero} speaking={speaking} note={listenNote(voice)} /></div><div className="iw-side">
+    <FirstSteps companyId={companyId} uid={uid} driver />
+    {work}
     {next && <><HubSection title={me.job ? "Depois desta" : "Próxima operação"} /><div className="nk-card iw-after"><span className="nk-grow"><b>{shortWork(next.name)}</b><small>{plural(next.totalDeliveries || 0, "viagem", "viagens")}, {plural(next.deadlineDays || 0, "dia", "dias")}</small></span><Vehicle kind={kindOf(next)} /></div></>}
     {missions(() => { setArea("route"); window.scrollTo(0, 0); })}
+    <GoalProgress companyId={companyId} driverId={uid} today={today} trips={weekTrips || []} />
     <HubSection title="Sua semana" note={plural(weekTotal, "viagem", "viagens")} /><div className="nk-card iw-week"><div role="img" aria-label={`Viagens por dia: ${week.map((d) => `${d.label} ${d.n}`).join(", ")}`}>{week.map((d, i) => <span key={d.key} className={i === WEEK - 1 ? "is-now" : undefined}>{d.n}<i style={{ height: `${Math.round((d.n / peak) * 70) + 2}px`, "--i": i } as React.CSSProperties} />{d.label}</span>)}</div></div>
     </div></div>;
 
@@ -99,7 +94,7 @@ export function DriverHub({ companyName, simulator, onVoice }: { companyName: st
   const items = personItems(rows, me).filter((x) => x.state !== "done" || !finished.some((job) => String(job.contractId || job.contratoId || "") === x.row.id)).map((x) => (x.state === "next" && ready ? { ...x, note: "Pronta para iniciar" } : x)), loose = !!me.job && !items.some((x) => x.here.length || (x.state === "next" && me.state === "wait"));
   const history = finished.length > 0 && <OperationHistory own jobs={jobs} now={now} />;
   const routePage = <div className="iw-wide">{missions()}{(!rows.length || loose) && (work || <div className="nk-card"><p className="ni-empty">Nenhuma operação na sua rota ainda.</p></div>)}
-    {queue && view?.reason !== "running" && queue.items.length > 0 && <div className="iw-queue"><AutomaticDriverQueue /></div>}
+    {ready && <button type="button" className="nk-cut nk-btn2 w-full" onClick={() => navigate(CURRENT_WORK_PATH)}>Ir ao painel</button>}
     {rows.length > 0 ? <MissionTimeline items={items} now={now} photoOf={photoOf} onInfo={(item) => setSheet({ start: "info", item })} onResults={(item) => setSheet({ start: "results", item })} below={history} /> : history}</div>;
 
   const made = finished.reduce((n, job) => n + (Number(job.progress) || 0), 0) + (me.job ? me.done : 0), earned = area === "results" ? earnings(last, historicoTrips || []) : [];

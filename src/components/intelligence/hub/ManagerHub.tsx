@@ -18,6 +18,7 @@ import { ActivityView, useActivity } from "./Activity";
 import { FollowView } from "./Follow";
 import { HubSettings } from "./HubSettings";
 import { HubShell, type HubTab } from "./HubShell";
+import { CompanyWeek, FirstSteps, TargetEditor } from "./TripGoals";
 import { ManagerHome, type DecisionCard, type HomeHero } from "./ManagerHome";
 import type { HubKit } from "./Missions";
 import { nudgeCard } from "./people";
@@ -36,6 +37,7 @@ export type ManagerHubProps = {
 };
 /** NVU Intelligence da empresa: a equipe ao vivo, as missões e a atividade, com os registros da própria empresa. O do motorista é o DriverHub. */
 export function ManagerHub(props: ManagerHubProps) {
+  const [goals, setGoals] = useState(false);
   const { catalog: cat, page, busy, error, area, onArea, photoOf, draft } = props, navigate = useNavigate();
   const { currentUser, activeCompanyId } = useSessionStore(), uid = String(currentUser?.id || ""), companyId = cat?.companyId || String(activeCompanyId || "");
   const jobs = useCompanyJobs(companyId), now = useNow(), voice = useOverviewModel(), detail = page === "edit" || page === "types", inside = page === "progress" || page === "sequence" || page === "mission";
@@ -88,7 +90,18 @@ export function ManagerHub(props: ManagerHubProps) {
   const pin = stopped.length ? { text: stopped.length > 1 ? `${stopped.length} parados` : `${firstName(stopped[0].name)}, ${statusLine(stopped[0], now).toLowerCase()}`, onClick: () => stopped.length > 1 ? see("idle") : props.onProgress(stopped[0].id) } : null;
   const kit: HubKit = { people, jobs, now, uid, companyId, photoOf, finishedOf: (id) => plans.get(id) || NONE, orderOf: (id) => cat ? driverOrderOf(cat.settings, id) : undefined, pace: (id) => cat ? missionPace(cat, id, people, jobs, now) : null, nudge: (p) => ["late", "idle", "soon"].includes(p.state) ? nudgeAction([p]) : null, talk };
   const team = missions.length || people.some((p) => p.job) ? <FollowView people={people} photoOf={photoOf} now={now} filter={filter} onFilter={setFilter} onPerson={props.onProgress} nudgeAll={nudgeAction} /> : null;
-  const content = detail ? null : inside && cat ? props.inner(kit) : area === "home" ? (cat || !error ? <ManagerHome hero={hero} speaking={speaking} note={note} decisions={cat ? cards : []} photoOf={photoOf}>{cat && team}</ManagerHome> : null)
+  const content = detail ? null : inside && cat ? props.inner(kit) : area === "home" ? (cat || !error ? <ManagerHome hero={hero} speaking={speaking} note={note} decisions={cat ? cards : []} photoOf={photoOf}>
+    {cat && <>
+      <FirstSteps uid={uid} companyId={companyId} />
+      <div className="iw-duo">
+        <button type="button" className="nk-cut nk-btn2" onClick={() => navigate("/admin/fleet", { state: { activeTab: "fleet", activeFleetTab: "vehicles" } })}><Truck size={18} />Frota</button>
+        <button type="button" className="nk-cut nk-btn2" onClick={() => setGoals(show => !show)} aria-expanded={goals}><Flag size={18} />Metas</button>
+      </div>
+      {goals && <TargetEditor key={companyId} companyId={companyId} expanded />}
+      {team}
+      <CompanyWeek companyId={companyId} now={now} />
+    </>}
+  </ManagerHome> : null)
     : !cat ? (error ? null : <LoadingCard />) : area === "missions" ? props.missions(kit) : <ActivityView items={activity} />;
 
   return <HubShell page={detail ? page : "home"} detail={detail} busy={busy} lights={lights} pin={pin}

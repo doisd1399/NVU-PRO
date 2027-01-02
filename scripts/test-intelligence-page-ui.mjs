@@ -24,7 +24,7 @@ const useFixture=()=>useSyncExternalStore(f=>{listeners.add(f);return()=>listene
 const edit=q.get("scene")==="edit",direct=q.get("scene")==="direct",team=q.get("scene")==="team"||edit||direct,driver=q.get("role")==="driver",H=36e5,NOW=Date.now();
 const names=["Lucas Almeida","Mariana Souza","Rafael Costa","Beatriz Lima",...(team&&!driver?["Diego Martins","Elaine Castro","Fábio Nunes","Gustavo Pires","Helena Dias","Igor Teles","Juliana Prado","Kleber Rocha","Larissa Melo do Nascimento","Marcos Alves","Nilton Barros"]:[])];
 const users=[{id:"admin",name:"David Canto",profilePhotoURL:avatar,status:"active",roles:["admin","driver"]},...names.map((name,i)=>({id:"d"+i,name,status:"active",roles:["driver"],...(i===0?{profilePhotoURL:avatar}:{})}))];
-const companies=[{id:"dc",companyName:"DC Transportes",ownerId:"admin",userId:"admin",simulatorId:"gto",simulator:"GTO",status:"active"}];
+const companies=[{id:"dc",nvuTripGoals:{weekly:15,monthly:60},companyName:"DC Transportes",ownerId:"admin",userId:"admin",simulatorId:"gto",simulator:"GTO",status:"active"}];
 const simulators=[{id:"gto",name:"GTO"}];
 let vehicles=[["v1","Scania R 500","carreta"],["v2","Volvo FH 540","carreta"],["v3","Mercedes Atego 2430","truck"],["v4","Iveco Tector"],["v5","DAF XF 530"],["v6","Volkswagen Constellation 24.280"]]
  .map(([id,name,vehicleCategory])=>({id,name,companyId:"dc",paintCode:"",status:"available",...(rich&&vehicleCategory?{vehicleCategory}:{})}));if(q.get("scene")==="empty")vehicles=[];

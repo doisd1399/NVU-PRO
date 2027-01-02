@@ -341,7 +341,7 @@ function DashboardComponent({
   const openCurrentRequested = new URLSearchParams(location.search).get("current") === "1";
   useEffect(() => { if (openCurrentRequested && myJob) setCurrentOpen(true); }, [openCurrentRequested, myJob?.id, location.key]);
   /** Operação recebida e ainda não iniciada: o mesmo atalho abre a lista onde ela é iniciada. */
-  const openWorksRequested = openCurrentRequested && !myJob && pendingDriverJobs.length > 0;
+  const openWorksRequested = openCurrentRequested && !myJob && (pendingDriverJobs.length > 0 || hasAutomaticQueues);
   const panelMenuStamp = (location.state as { panelMenu?: number } | null)?.panelMenu;
   useEffect(() => { if (panelMenuStamp) setCurrentOpen(false); }, [panelMenuStamp]);
 

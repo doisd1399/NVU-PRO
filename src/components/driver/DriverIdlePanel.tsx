@@ -1,3 +1,4 @@
+import "../StartWork.css";
 import { PageBack } from "../common/BackStep";
 import { HorizontalActions } from "../common/HorizontalActions";
 import { CachedImage } from "../common/CachedImage";
@@ -205,7 +206,7 @@ export function AssignedQueueView({ jobs, contracts, suspended, startingJobId, o
   jobs: Job[]; contracts: Contract[]; suspended: boolean; startingJobId: string | null; onStart: (job: Job) => void;
   rewardOf: (job: Job) => { perTripCents: number; deadlineMs: number; maxTripsPerDriver: number; status: string } | undefined; defaultOpenId?: string; companyName?: string; nowMs?: number;
   /** Nomes do reboque e do veículo do trabalho recebido (mesmos dados do cartão de "Encaminhar trabalho"). */
-  trailers?: { id: string; name: string }[]; vehicles?: { id: string; name: string }[]; trailerless?: boolean;
+  trailers?: { id: string; name: string }[]; vehicles?: { id: string; name: string; fleetPhoto?: string }[]; trailerless?: boolean;
 }) {
   const now = nowMs ?? Date.now();
   const [expanded, setExpanded] = useState(true);
@@ -223,6 +224,7 @@ export function AssignedQueueView({ jobs, contracts, suspended, startingJobId, o
         // Nomes do reboque e do veículo do trabalho (os mesmos do cartão de operação abaixo).
         const trailerId = contract?.trailerId || job.trailerId, trailerName = trailerId ? trailers?.find(item => item.id === trailerId)?.name : "";
         const trailerLabel = trailerName || "Qualquer reboque", vehicleName = job.vehicleId ? vehicles?.find(item => item.id === job.vehicleId)?.name : "";
+        const photo = job.vehicleId && vehicles?.find(v => v.id === job.vehicleId)?.fleetPhoto;
         if (reward) {
           const trips = reward.maxTripsPerDriver || deliveries || 0, cap = trips ? reward.perTripCents * trips : 0, left = reward.deadlineMs ? remainingLabel(reward.deadlineMs, now) : "";
           const late = Boolean(reward.deadlineMs) && !left, subtitle = [companyName, contract?.simulator].filter(Boolean).join(" · ");
@@ -231,6 +233,7 @@ export function AssignedQueueView({ jobs, contracts, suspended, startingJobId, o
           // com o selo da oferta, o valor por viagem, o teto e o prazo em linhas — nenhuma informação a menos.
           return <article key={job.id} className="nvu-received-card nvu-idle-assigned-row" data-offer="1" data-testid="received-offer-card" data-state={reward.status} data-late={late ? "1" : undefined}>
             <div className="nvu-received-main">
+              {photo && <img className="nvu-assigned-photo" alt={vehicleName || "Veículo da frota"} src={photo} />}
               <span className="nvu-received-symbol" aria-hidden="true"><Wallet size={23} strokeWidth={1.65} /></span>
               <strong className="nvu-received-name">{contract?.name || "Operação atribuída"}<em className="nvu-offer-tag">{reward.status === "pending" ? "Nova" : "Aceita"}</em>{job.partnershipId ? <em className="nvu-queue-chip">Parceria</em> : null}</strong>
               <span className="nvu-offer-badge"><i><Wallet size={13} aria-hidden="true" /></i>Oferta de trabalho{subtitle ? <small>{subtitle}</small> : null}</span>
@@ -242,7 +245,7 @@ export function AssignedQueueView({ jobs, contracts, suspended, startingJobId, o
             </div>
             <p className="nvu-offer-note">Fora do prazo você finaliza, mas não recebe.</p>
             <div className="nvu-driver-operation-timing nvu-idle-start-timing">
-              <button type="button" className="nvu-driver-start-work nvu-idle-assigned-start" onClick={() => onStart(job)} disabled={suspended || Boolean(startingJobId)} aria-busy={startingJobId === job.id}>
+              <button type="button" className="nvu-driver-start-work nvu-idle-assigned-start nvu-glass-start" onClick={() => onStart(job)} disabled={suspended || Boolean(startingJobId)} aria-busy={startingJobId === job.id}>
                 <ArrowRight size={15} aria-hidden="true" /><span>{startingJobId === job.id ? "Iniciando operação…" : reward.status === "pending" ? "Ver condições e iniciar" : "Iniciar operação"}</span>
               </button>
             </div>
@@ -251,6 +254,7 @@ export function AssignedQueueView({ jobs, contracts, suspended, startingJobId, o
         // Mesmo desenho do cartão de operação de "Encaminhar trabalho": ícone, nome, reboque, veículo, entregas e prazo.
         return <article key={job.id} className="nvu-received-card nvu-idle-assigned-row" data-testid="received-job-card" data-open={defaultOpenId === job.id || undefined}>
           <div className="nvu-received-main">
+              {photo && <img className="nvu-assigned-photo" alt={vehicleName || "Veículo da frota"} src={photo} />}
             <span className="nvu-received-symbol" aria-hidden="true"><ClipboardList size={23} strokeWidth={1.65} /></span>
             <strong className="nvu-received-name">{contract?.name || "Operação atribuída"}{job.partnershipId ? <em className="nvu-queue-chip">Parceria</em> : null}</strong>
             {trailerless ? null : <span className="nvu-received-line"><Truck size={14} strokeWidth={1.7} aria-hidden="true" />{trailerLabel}</span>}
@@ -258,7 +262,7 @@ export function AssignedQueueView({ jobs, contracts, suspended, startingJobId, o
             <span className="nvu-received-meta"><Package size={15} strokeWidth={1.7} aria-hidden="true" />{facts}</span>
           </div>
           <div className="nvu-driver-operation-timing nvu-idle-start-timing">
-            <button type="button" className="nvu-driver-start-work nvu-idle-assigned-start" onClick={() => onStart(job)} disabled={suspended || Boolean(startingJobId)} aria-busy={startingJobId === job.id}>
+            <button type="button" className="nvu-driver-start-work nvu-idle-assigned-start nvu-glass-start" onClick={() => onStart(job)} disabled={suspended || Boolean(startingJobId)} aria-busy={startingJobId === job.id}>
               <ArrowRight size={15} aria-hidden="true" /><span>{startingJobId === job.id ? "Iniciando operação…" : "Iniciar operação"}</span>
             </button>
           </div>
@@ -269,7 +273,7 @@ export function AssignedQueueView({ jobs, contracts, suspended, startingJobId, o
 }
 
 /** Existing manual assignments use their original startJob handler; a trabalho com pagamento é identificado pela oferta do motorista (escuta compartilhada). */
-export function DriverAssignedQueue(props: { jobs: Job[]; contracts: Contract[]; suspended: boolean; startingJobId: string | null; onStart: (job: Job) => void; companyName?: string; trailers?: { id: string; name: string }[]; vehicles?: { id: string; name: string }[]; trailerless?: boolean }) {
+export function DriverAssignedQueue(props: { jobs: Job[]; contracts: Contract[]; suspended: boolean; startingJobId: string | null; onStart: (job: Job) => void; companyName?: string; trailers?: { id: string; name: string }[]; vehicles?: { id: string; name: string; fleetPhoto?: string }[]; trailerless?: boolean }) {
   const { currentUser } = useSessionStore();
   const { offers } = useDriverRewards(currentUser?.id);
   const rewardOf = (job: Job) => offers.find(offer => offer.jobId === job.id && (offer.status === "pending" || offer.status === "accepted"));

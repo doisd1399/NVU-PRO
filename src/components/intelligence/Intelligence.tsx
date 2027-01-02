@@ -25,6 +25,7 @@ import { useMissionDraft } from "./draftStorage";
 import { useDriverProgress } from "./useDriverProgress";
 import { ManagerHub, type HubArea } from "./hub/ManagerHub";
 import { HubSection } from "./hub/ManagerHome";
+import { TargetEditor, useTargets } from "./hub/TripGoals";
 import { DriverPage, type RouteRow } from "./hub/DriverPage";
 import { contractIdOf, MissionHead, MissionPage, MissionsArea, vehicleNames, type HubKit, type MissionRow, type MissionView } from "./hub/Missions";
 import { DriverSequence } from "./hub/DriverSequence";
@@ -182,6 +183,7 @@ export function Intelligence({ companyName, simulator = "", bus, onVoice }: { co
   const legacyPanel = legacy && <OperationalQueuesManager onClose={() => { setLegacy(false); void run(async () => { await load(); }); }} />;
   const retry = <div className="nk-card is-warn ni-gap" role="alert"><div className="nk-row"><TriangleAlert size={21} /><span><b>{error}</b></span>
     <button type="button" className="nk-link" disabled={busy} onClick={() => run(async () => { await load(); progress.clear(); if ((page === "progress" || page === "sequence") && progress.driverId) void progress.refresh(progress.driverId); })}>Atualizar dados</button></div></div>;
+  const goals = useTargets(catalog?.companyId || "");
   if (!catalog) return shell(null);
 
   const cat = catalog;
@@ -213,6 +215,7 @@ export function Intelligence({ companyName, simulator = "", bus, onVoice }: { co
     return id;
   };
   const submit = (d: Draft) => void run(async () => {
+    if (!goals.defaults) throw new Error("Defina as metas semanal e mensal antes de ativar a missão.");
     if(d.operations.some(o=>o.pay?.on || o.pay?.floor) && cat.missionRewardsVersion!==1)
       throw new Error("O servidor ainda não aceita recompensas. O rascunho foi mantido.");
     const prep = await api.loadPreparation();
@@ -369,13 +372,13 @@ export function Intelligence({ companyName, simulator = "", bus, onVoice }: { co
     const vehicles = (row: MissionRow) => { const mine = person.job && contractIdOf(person) === row.id ? vehicleName(String(person.job.vehicleId || "")) : undefined; return mine ? [mine] : vehicleNames(missions.find((q) => ordersOf(cat, q).some((c) => c.id === row.id))?.mission?.fleet, row.kind, vehicleName); };
     const edit = (row: MissionRow) => { const m = views.find((v) => v.rows.some((r) => r.id === row.id)); return m ? editor(m, row.id, "Editar operação e pagamento") : null; };
     const todo = own.reduce((n, q) => n + ordersOf(cat, q).filter((c) => c.id !== (person.job ? contractIdOf(person) : "") && !kit.finishedOf(driverId).has(c.id)).length, 0), sortable = orders && todo > 1;
-    if (page === "sequence" && sortable) return <DriverSequence key={`${driverId}:${cat.settings.revision}`} name={person.name} own={ownOrder} busy={busy} current={person.job ? contractIdOf(person) : ""} onBack={goBack}
+    const organizer = page === "sequence" && sortable ? <DriverSequence key={`${driverId}:${cat.settings.revision}`} name={person.name} own={ownOrder} busy={busy} current={person.job ? contractIdOf(person) : ""} onBack={goBack}
       // A conferência do servidor é pela pasta inteira: só entram as operações que estão mesmo nela.
       missions={views.filter((m) => own.includes(m.queue)).map((m) => ({ ...m, rows: m.rows.filter((r) => cat.contracts.some((c) => c.id === r.id && c.sequenceId === m.queue.folderId)) }))}
       finished={data ? new Set(data.items.filter((i) => i.state === "done").map((i) => i.id)) : kit.finishedOf(driverId)}
-      onSave={(next) => void update("driverOrder", { driverId, ...next }, sequenceSaved)} onReset={() => void update("driverOrder", { driverId, useDefault: true }, sequenceSaved)} />;
+      onSave={(next) => void update("driverOrder", { driverId, ...next }, sequenceSaved)} onReset={() => void update("driverOrder", { driverId, useDefault: true }, sequenceSaved)} /> : null;
     return <>
-      <DriverPage kit={kit} person={person} rows={rows} loading={!data || progress.pending} vehicles={vehicles} editor={edit} loose={loosePay(person.job)} sequence={sortable ? { own: !!ownOrder, onOpen: () => { leave(); setPage("sequence"); } } : undefined} meta={!data ? "" : info?.closed ? "Plano encerrado" : info && mine.length && all !== extra ? `${several ? "Missões" : nameOf(mine[0])}, ciclo ${info.cycle}` : all.length ? (several ? plural(all.length, "missão", "missões") : nameOf(all[0])) : "Sem missão atribuída"}>
+      <DriverPage kit={kit} person={person} rows={rows} loading={!data || progress.pending} vehicles={vehicles} editor={edit} loose={loosePay(person.job)} sequence={sortable ? { editor: organizer, own: !!ownOrder, onOpen: () => { leave(); setPage("sequence"); } } : undefined} meta={!data ? "" : info?.closed ? "Plano encerrado" : info && mine.length && all !== extra ? `${several ? "Missões" : nameOf(mine[0])}, ciclo ${info.cycle}` : all.length ? (several ? plural(all.length, "missão", "missões") : nameOf(all[0])) : "Sem missão atribuída"}>
         {locked && <div className="nk-card ni-gap"><div className="nk-row"><span><b>{info?.kind ? labels[info.kind] : "Veículo"} fixo: {vehicleName(locked.current || "") || "veículo da missão"}</b><small>Troca livre em {plural(Math.max(1, locked.minimum - locked.count), "operação", "operações")}</small></span>
           <button type="button" className="nk-link" onClick={() => decide("unlock")}>Liberar troca</button></div></div>}
         {data?.reason === "review" && <div className="nk-card ni-gap"><LinkRow icon={<History size={20} />} title="Conferir histórico" hint="Há operações para revisar antes de continuar" onClick={() => setLegacy(true)} /></div>}
@@ -389,7 +392,10 @@ export function Intelligence({ companyName, simulator = "", bus, onVoice }: { co
   }
   const mission = typeof page === "object" ? views.find((m) => m.queue.id === page.mission) : undefined;
   return shell(<fieldset disabled={busy}>
-    {page === "edit" && draft ? <MissionWizard draft={draft} setDraft={setDraft} catalog={cat} bus={bus} typeOf={typeOf} setType={setType} createAsset={createAsset} onExit={goHome} onSubmit={submit}
+    {page === "edit" && draft && !goals.defaults ? <div className="iw-single">
+      <button type="button" className="nk-link" onClick={goHome}>Voltar</button>
+      <TargetEditor key={cat.companyId} companyId={cat.companyId} expanded required />
+    </div> : page === "edit" && draft ? <MissionWizard draft={draft} setDraft={setDraft} catalog={cat} bus={bus} typeOf={typeOf} setType={setType} createAsset={createAsset} onExit={goHome} onSubmit={submit}
         enable={enable} approved={approved} setApproved={setApproved} photoOf={photoOf} />
       : page === "types" ? <ClassifyVehicles vehicles={untyped} onBack={goHome} onSave={(types) => void run(async () => {
           await Promise.all(types.map(([id, type]) => setType(id, type)));

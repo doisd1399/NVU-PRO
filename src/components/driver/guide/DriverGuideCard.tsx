@@ -1,3 +1,4 @@
+import "../../StartWork.css";
 import React from "react";
 import { ArrowLeft, Camera, ChartNoAxesColumnIncreasing, Clock, Download, ImagePlus, Info, MapPin, Move, Navigation } from "lucide-react";
 import "./DriverGuide.css";
@@ -236,7 +237,7 @@ export function DriverGuideCard({ photo, info, results, finish, notice, partners
       <button type="button" className="lg-go is-fim" onClick={finish.onFinish} disabled={finish.disabled}>{finish.label}</button>
     </div>;
     return <div className="lg-bt" data-testid="driver-operation-timing">
-      <button type="button" className="lg-go" onClick={timing.onStart} disabled={timing.disabled} aria-busy={timing.busy}>
+      <button type="button" className="lg-go nvu-glass-start" onClick={timing.onStart} disabled={timing.disabled} aria-busy={timing.busy}>
         <Navigation strokeWidth={2.2} aria-hidden="true" /><span>{timing.busy ? "Preparando…" : "Iniciar trabalho"}</span>
       </button>
     </div>;
